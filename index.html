@@ -496,6 +496,9 @@ function initPlayerStream(videoUrl, subUrl) {
 
   if (window.hlsPlayer) { window.hlsPlayer.destroy(); window.hlsPlayer = null; }
   if (vjsPlayerInstance) { vjsPlayerInstance.dispose(); vjsPlayerInstance = null; }
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
   v.querySelectorAll('track').forEach(track => track.remove());
 
   if (currentPlayerMode === 'vjs') {
