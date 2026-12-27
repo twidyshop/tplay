@@ -70,6 +70,34 @@ video::-webkit-media-text-track-container { bottom: 22% !important; font-size: 1
   .nav-ep{width:36px;height:36px;font-size:14px;}
   video::-webkit-media-text-track-container { bottom: 25% !important; font-size: 14px !important; }
 }
+
+/* Full-screen mobile modals, collapsible episode drawer, and watch history */
+body.modal-open{overflow:hidden}
+.continue-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.history-empty{grid-column:1/-1;color:#777;font-size:12px;padding:18px;border:1px dashed #292929;border-radius:10px}
+.continue[role="button"]{cursor:pointer;min-width:0}
+.continue[role="button"]:hover{border-color:#555}
+.player-actions{display:flex;align-items:center;gap:8px}
+.episode-menu{background:#151515;border:1px solid #333;color:#ddd;padding:5px 9px;border-radius:5px;font-size:10px;font-weight:700}
+.episode-menu.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.player-eps-container.collapsed{display:none}
+@media(max-width:650px){
+ html,body{overscroll-behavior:none}
+ body.modal-open{overflow:hidden;position:fixed;width:100%;height:100%;touch-action:none}
+ .modal{height:100dvh;min-height:100dvh;align-items:stretch;justify-content:stretch;overflow:hidden;background:#000}
+ #detailModal .dialog{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
+ #playerModal{padding:0}
+ #playerModal .player{width:100%;height:100dvh;min-height:100dvh;max-height:100dvh;border-radius:0;border:0;overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
+ .player-topbar{min-height:54px;padding:8px 12px;gap:8px;flex-wrap:wrap}
+ .player-topbar>.video-title{flex:1;min-width:0;font-size:11px}
+ .player-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}
+ .player-modes{gap:3px}
+ .pmode{padding:4px 5px;font-size:9px}
+ .episode-menu{padding:6px 8px;font-size:10px;white-space:nowrap}
+ .player-eps-container{padding:8px 12px;max-height:110px;overflow:hidden}
+ .player-eps-container.collapsed{max-height:0;padding-top:0;padding-bottom:0;border-top:0}
+ .continue-list{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -95,7 +123,7 @@ video::-webkit-media-text-track-container { bottom: 22% !important; font-size: 1
 
 <div id="homeContent">
   <section class="section" id="trendingSec"><div class="section-head"><h2 id="trendingTitle">🔥 Sedang Trending</h2><span class="more" onclick="showAllTrending()">Lihat semua →</span></div><div class="row" id="trendingRow"></div></section>
-  <section class="section"><div class="section-head"><h2>▶ Lanjut Nonton</h2><span class="more">Riwayat kamu</span></div><div class="continue"><div class="mini" style="--art:linear-gradient(145deg,#1d263f,#ad3858 55%,#f3b37d)"></div><div class="continue-info"><strong>The Contract Wife</strong><p>Episode 14 · tersisa 08:42</p><div class="progress"><i></i></div></div></div></section>
+  <section class="section" id="continueSection"><div class="section-head"><h2>▶ Lanjut Nonton</h2><span class="more">Riwayat tonton</span></div><div class="continue-list" id="watchHistoryList"><div class="history-empty">Drama yang kamu tonton akan muncul di sini.</div></div></section>
   <section class="section" id="latestSec"><div class="section-head"><h2 id="latestTitle">✨ Drama Terbaru</h2><span class="more">Update hari ini</span></div><div class="row" id="latestRow"></div><div class="empty" id="empty">Drama tidak ditemukan.</div><div id="loading" style="display:none;color:#777;font-size:11px;padding:18px 0">Memuat katalog…</div></section>
   <section class="section" id="forYouSec"><div class="section-head"><h2>💗 Untuk Kamu</h2><span class="more">Berdasarkan tontonanmu</span></div><div class="row" id="forYouRow"></div></section>
 </div>
@@ -122,10 +150,13 @@ video::-webkit-media-text-track-container { bottom: 22% !important; font-size: 1
     <!-- PLAYER TOPBAR: Opsi Player dipindah ke atas biar tidak rebutan tempat -->
     <div class="player-topbar">
       <span class="video-title" id="playerTitle" style="padding:0; background:none;">Memuat episode...</span>
-      <div class="player-modes">
+      <div class="player-actions">
+        <button class="episode-menu" id="episodeMenuButton" onclick="togglePlayerEpisodes()" aria-expanded="false">☰ Episode</button>
+        <div class="player-modes">
         <button class="pmode active" id="modeHls" onclick="setPlayerMode('hls')">P1 (HLS)</button>
         <button class="pmode" id="modeNative" onclick="setPlayerMode('native')">P2 (Direct)</button>
         <button class="pmode" id="modeVjs" onclick="setPlayerMode('vjs')">P3 (VJS)</button>
+        </div>
       </div>
     </div>
 
@@ -138,7 +169,7 @@ video::-webkit-media-text-track-container { bottom: 22% !important; font-size: 1
     </div>
     
     <!-- LIST EPISODE DI BAWAH AMAN TIDAK KETUTUPAN -->
-    <div class="player-eps-container">
+    <div class="player-eps-container collapsed" id="playerEpisodesPanel">
       <div class="player-eps" id="playerEpList"></div>
     </div>
     
@@ -157,6 +188,9 @@ let provider='meloshort', currentDrama=null, currentEpisodes=[], currentIndex=0,
 let globalMasterList = [];
 let platformCache = {}; // Cache agar pindah platform langsung instan tanpa lemot
 let currentPlayerMode = 'hls';
+let watchHistory = loadWatchHistory();
+let resumeAt = 0;
+let lastHistorySave = 0;
 let currentStreamUrl = '';
 let currentSubUrl = '';
 let vjsPlayerInstance = null;
@@ -164,6 +198,37 @@ let vjsPlayerInstance = null;
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 async function api(path,params={}){const u=new URL(API,location.origin);u.searchParams.set('path','/api/v2/'+path);Object.entries(params).forEach(([k,v])=>v!=null&&u.searchParams.set(k,v));const r=await fetch(u);const body=await r.text();let data;try{data=JSON.parse(body)}catch{throw Error(`Respons API bukan JSON (HTTP ${r.status})`)}if(!r.ok||data?.success===false){const detail=data?.reason?`${data.error||data.message||'API error'} (${data.reason})`:data?.error||data?.message||`API ${r.status}`;throw Error(detail)}return data}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(window.__t);window.__t=setTimeout(()=>t.classList.remove('show'),2200)}
+function loadWatchHistory(){try{const d=JSON.parse(localStorage.getItem('tplay_watch_history_v1')||'[]');return Array.isArray(d)?d:[]}catch{return[]}}
+function persistWatchHistory(){try{localStorage.setItem('tplay_watch_history_v1',JSON.stringify(watchHistory.slice(0,30)))}catch(e){console.warn('Riwayat gagal disimpan',e)}}
+function renderWatchHistory(){
+ const el=$('#watchHistoryList');if(!el)return;
+ if(!watchHistory.length){el.innerHTML='<div class="history-empty">Belum ada riwayat. Mulai tonton drama untuk menyimpannya.</div>';return}
+ el.innerHTML=watchHistory.slice(0,6).map((h,i)=>{
+  const bg=h.cover?("url('"+String(h.cover).replace(/^http:\/\//i,'https://')+"') center/cover"):art(h.title);
+  const pct=h.duration>0?Math.min(100,Math.max(0,h.currentTime/h.duration*100)):0;
+  return '<div class="continue" role="button" tabindex="0" onclick="resumeHistory('+i+')"><div class="mini" style="--art:'+bg+'"></div><div class="continue-info"><strong>'+esc(h.title)+'</strong><p>'+esc(h.episodeLabel||'Episode '+((h.episodeIndex||0)+1))+' · Lanjutkan</p><div class="progress"><i style="width:'+pct+'%"></i></div></div></div>';
+ }).join('');
+}
+function saveWatchHistory(force=false){
+ if(!currentDrama||!currentEpisodes[currentIndex])return;
+ const now=Date.now();if(!force&&now-lastHistorySave<5000)return;lastHistorySave=now;
+ const e=currentEpisodes[currentIndex],v=$('#video'),key=provider+':'+currentDrama.id;
+ const h={key,provider,id:currentDrama.id,title:currentDrama.title,cover:currentDrama.cover,genre:currentDrama.genre,episodes:currentDrama.episodes,synopsis:currentDrama.synopsis,status:currentDrama.status,views:currentDrama.views,episodeIndex:currentIndex,episodeLabel:'Episode '+(e.index||e.chapter_index||currentIndex+1),currentTime:Number.isFinite(v.currentTime)?v.currentTime:0,duration:Number.isFinite(v.duration)?v.duration:0,updatedAt:now};
+ watchHistory=[h,...watchHistory.filter(x=>x.key!==key)].slice(0,30);persistWatchHistory();renderWatchHistory();
+}
+async function resumeHistory(i){
+ const h=watchHistory[i];if(!h)return;provider=h.provider||provider;
+ document.querySelectorAll('.platform').forEach(x=>x.classList.toggle('active',x.textContent===provider));
+ await openDetail([h.title,h.genre,h.cover,h.id,h.episodes,h.synopsis,h.status,h.views]);
+ if(!currentEpisodes.length){toast('Episode riwayat tidak tersedia.');return}
+ resumeAt=Math.max(0,Number(h.currentTime)||0);
+ playEpisode(Math.min(Math.max(0,h.episodeIndex||0),currentEpisodes.length-1));
+}
+function togglePlayerEpisodes(){
+ const p=$('#playerEpisodesPanel'),b=$('#episodeMenuButton'),closed=p.classList.toggle('collapsed');
+ b.setAttribute('aria-expanded',String(!closed));b.classList.toggle('active',!closed);
+}
+function syncModalLock(){document.body.classList.toggle('modal-open',!!document.querySelector('.modal.show'))}
 function art(title='Drama'){let h=0;for(const c of title)h=(h*31+c.charCodeAt(0))>>>0;return `linear-gradient(145deg,hsl(${h%360} 35% 12%),hsl(${(h+55)%360} 55% 34%) 52%,hsl(${(h+110)%360} 62% 66%))`}
 function normalize(x){return [x.title||x.name||'Untitled',x.genres?.[0]||x.genre||'Drama',x.cover||x.poster||'',x.id||x.drama_id||'',x.total_episodes||x.chapters||x.episodes_count||0,x.synopsis||x.desc||'',x.status||'Ongoing',x.views||'']}
 
@@ -325,6 +390,7 @@ async function openDetail(d){
   $('#detailMeta').innerHTML=`<span>${esc(d[6])}</span><b>•</b><span class="pill">${esc(d[1])}</span><span>${d[4]||'?'} Episodes</span><span>${esc(d[7])}</span>`;
   $('#detailDesc').textContent=d[5]||'Nikmati drama pendek dengan alur cepat dan episode singkat.';
   $('#detailModal').classList.add('show');
+  syncModalLock();
   $('#episodeGrid').innerHTML='<span style="color:#777;font-size:12px">Memuat episode…</span>';
   try{
     const r=await api('detail',{category_p:provider,id:d[3],lang:'id'});
@@ -362,6 +428,10 @@ async function playEpisode(i){
   currentIndex=i;
   closeModal('#detailModal'); 
   $('#playerModal').classList.add('show');
+  syncModalLock();
+  $('#playerEpisodesPanel').classList.add('collapsed');
+  $('#episodeMenuButton').classList.remove('active');
+  $('#episodeMenuButton').setAttribute('aria-expanded','false');
   
   const epsTitle = `Episode ${e.index||e.chapter_index||i+1}`;
   $('#playerTitle').textContent=`${currentDrama.title} · ${epsTitle}`;
@@ -372,6 +442,7 @@ async function playEpisode(i){
   $('#playerEpList').innerHTML = currentEpisodes.map((ep, idx) => 
     `<button class="pep ${idx === i ? 'active' : ''}" onclick="playEpisode(${idx})">EP ${ep.index || ep.chapter_index || idx + 1}</button>`
   ).join('');
+  saveWatchHistory(true);
   
   setTimeout(() => {
     const activeBtn = $('#playerEpList').querySelector('.active');
@@ -409,6 +480,9 @@ function initPlayerStream(videoUrl, subUrl) {
 
   const v = $('#video');
   const vjsEl = $('#videojs-player');
+  v.ontimeupdate=()=>saveWatchHistory(false);
+  v.onpause=()=>saveWatchHistory(true);
+  v.onended=()=>{saveWatchHistory(true);playNextEp();};
 
   if (window.hlsPlayer) { window.hlsPlayer.destroy(); window.hlsPlayer = null; }
   if (vjsPlayerInstance) { vjsPlayerInstance.dispose(); vjsPlayerInstance = null; }
@@ -489,7 +563,9 @@ function initPlayerStream(videoUrl, subUrl) {
 
 function closeModal(id){
   const el = $(id);
+  if(id==='#playerModal')saveWatchHistory(true);
   if (el) el.classList.remove('show');
+  syncModalLock();
   if(id==='#playerModal'){
     const v=$('#video');
     v.pause();v.removeAttribute('src');v.load();v.innerHTML='';
@@ -504,7 +580,7 @@ function init(){
   $('#platforms').innerHTML=providers.map((p,i)=>`<button class="platform ${i===0?'active':''}" onclick="setProvider('${p}',this)">${p}</button>`).join('');
   loadHome();
 }
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal('#detailModal');closeModal('#playerModal')}});init();
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal('#detailModal');closeModal('#playerModal')}});renderWatchHistory();init();
 </script>
 </body>
 </html>
