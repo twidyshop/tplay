@@ -72,7 +72,7 @@ video::-webkit-media-text-track-container { bottom: 22% !important; font-size: 1
 }
 
 /* Full-screen mobile modals, collapsible episode drawer, and watch history */
-body.modal-open{overflow:hidden}
+body.modal-open{overflow:hidden;width:100%;touch-action:none}
 .continue-list{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.continue-list .continue{flex:0 0 220px;min-width:220px;scroll-snap-align:start;margin:0}.continue-list::-webkit-scrollbar{height:4px}
 .history-empty{grid-column:1/-1;color:#777;font-size:12px;padding:18px;border:1px dashed #292929;border-radius:10px}
 .continue[role="button"]{cursor:pointer;min-width:0}
@@ -83,7 +83,9 @@ body.modal-open{overflow:hidden}
 .player-eps-container.collapsed{display:none}
 @media(max-width:650px){
  html,body{overscroll-behavior:none}
- body.modal-open{overflow:hidden;position:fixed;width:100%;height:100%;touch-action:none}
+ body.modal-open{overflow:hidden;position:static;width:100%;height:auto;touch-action:none}
+ #playerModal{position:fixed;inset:0 auto auto 0;height:var(--tplay-player-vh,100dvh);width:100%;transform:none}
+ #playerModal .player{height:100%;min-height:0;max-height:none;flex:1 1 auto}
  .modal{height:100dvh;min-height:100dvh;align-items:stretch;justify-content:stretch;overflow:hidden;background:#000}
  #detailModal .dialog{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
  #playerModal{padding:0}
@@ -256,12 +258,21 @@ function togglePlayerEpisodes(){
  const p=$('#playerEpisodesPanel'),b=$('#episodeMenuButton'),closed=p.classList.toggle('collapsed');
  b.setAttribute('aria-expanded',String(!closed));b.classList.toggle('active',!closed);
 }
+function syncPlayerViewport(){
+ const modal=$('#playerModal');
+ if(!modal||!modal.classList.contains('show'))return;
+ const height=Math.round(window.visualViewport?.height||window.innerHeight||document.documentElement.clientHeight);
+ if(height>0) modal.style.setProperty('--tplay-player-vh',height+'px');
+}
+function schedulePlayerViewportSync(){
+ requestAnimationFrame(()=>{syncPlayerViewport();requestAnimationFrame(syncPlayerViewport);});
+}
 function syncModalLock(){
  const locked=!!document.querySelector('.modal.show'),body=document.body;
  if(locked&&!body.classList.contains('modal-open')){
-  lockedScrollY=window.scrollY||0;body.style.top=(-lockedScrollY)+'px';body.classList.add('modal-open');
+  lockedScrollY=window.scrollY||0;body.classList.add('modal-open');
  }else if(!locked&&body.classList.contains('modal-open')){
-  body.classList.remove('modal-open');body.style.top='';window.scrollTo(0,lockedScrollY);
+  body.classList.remove('modal-open');window.scrollTo(0,lockedScrollY);
  }
 }
 function art(title='Drama'){let h=0;for(const c of title)h=(h*31+c.charCodeAt(0))>>>0;return `linear-gradient(145deg,hsl(${h%360} 35% 12%),hsl(${(h+55)%360} 55% 34%) 52%,hsl(${(h+110)%360} 62% 66%))`}
@@ -465,6 +476,7 @@ async function playEpisode(i){
   closeModal('#detailModal'); 
   $('#playerModal').classList.add('show');
   syncModalLock();
+  schedulePlayerViewportSync();
   $('#playerEpisodesPanel').classList.add('collapsed');
   $('#episodeMenuButton').classList.remove('active');
   $('#episodeMenuButton').setAttribute('aria-expanded','false');
@@ -627,6 +639,8 @@ function init(){
   $('#platforms').innerHTML=providers.map((p,i)=>`<button class="platform ${i===0?'active':''}" onclick="setProvider('${p}',this)">${p}</button>`).join('');
   loadHome();
 }
+window.addEventListener('resize',schedulePlayerViewportSync);
+if(window.visualViewport)window.visualViewport.addEventListener('resize',schedulePlayerViewportSync);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal('#detailModal');closeModal('#playerModal')}});renderWatchHistory();init();
 </script>
 </body>
