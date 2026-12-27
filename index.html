@@ -223,6 +223,18 @@ body.modal-open{overflow:hidden;width:100%;touch-action:none}
   #playerModal .pep{min-width:42px;padding:9px 12px;font-size:11px}
   #playerModal .nav-ep{width:34px;height:34px}
 }
+
+#playerModal .player-modes.collapsed{display:none}
+#playerModal .player-modes{padding:5px;border:1px solid rgba(255,255,255,.15);border-radius:999px;background:rgba(13,13,18,.9);backdrop-filter:blur(16px)}
+#playerModal .episode-menu[aria-expanded="true"]{background:#6338dc;border-color:#8d6aff;color:#fff}
+#playerModal .fullscreen-menu{font-size:20px;line-height:1;min-width:38px;padding:7px 10px}
+#playerModal:fullscreen{width:100vw;height:100vh;background:#000}
+#playerModal:fullscreen .player{width:100vw;height:100vh}
+@media(max-width:650px){
+ #playerModal .player-modes:not(.collapsed){position:absolute;top:100%;left:0;z-index:45;flex-wrap:nowrap}
+ #playerModal .player-actions{position:relative}
+ #playerModal .fullscreen-menu{min-width:34px;padding:5px 8px;font-size:18px}
+}
 </style>
 </head>
 <body>
@@ -277,11 +289,13 @@ body.modal-open{overflow:hidden;width:100%;touch-action:none}
       <span class="video-title" id="playerTitle" style="padding:0; background:none;">Memuat episode...</span>
       <div class="player-actions">
         <button class="episode-menu" id="episodeMenuButton" onclick="togglePlayerEpisodes()" aria-expanded="false">☰ Episode</button>
-        <div class="player-modes">
-        <button class="pmode active" id="modeHls" onclick="setPlayerMode('hls')">P1 (HLS)</button>
-        <button class="pmode" id="modeNative" onclick="setPlayerMode('native')">P2 (Direct)</button>
-        <button class="pmode" id="modeVjs" onclick="setPlayerMode('vjs')">P3 (VJS)</button>
+        <button class="episode-menu" id="playerModeMenuButton" onclick="togglePlayerModes()" aria-expanded="false">⚙ Player</button>
+        <div class="player-modes collapsed" id="playerModesPanel">
+          <button class="pmode active" id="modeHls" onclick="setPlayerMode('hls')">P1 (HLS)</button>
+          <button class="pmode" id="modeNative" onclick="setPlayerMode('native')">P2 (Direct)</button>
+          <button class="pmode" id="modeVjs" onclick="setPlayerMode('vjs')">P3 (VJS)</button>
         </div>
+        <button class="episode-menu fullscreen-menu" onclick="togglePlayerFullscreen()" aria-label="Fullscreen">⛶</button>
       </div>
     </div>
 
@@ -357,6 +371,24 @@ async function resumeHistory(i){
 function togglePlayerEpisodes(){
  const p=$('#playerEpisodesPanel'),b=$('#episodeMenuButton'),closed=p.classList.toggle('collapsed');
  b.setAttribute('aria-expanded',String(!closed));b.classList.toggle('active',!closed);
+}
+function togglePlayerModes(){
+  const p=$('#playerModesPanel'),b=$('#playerModeMenuButton'),closed=p.classList.toggle('collapsed');
+  b.setAttribute('aria-expanded',String(!closed));b.classList.toggle('active',!closed);
+}
+async function togglePlayerFullscreen(){
+  const screen=$('#playerModal .screen');
+  const video=currentPlayerMode==='vjs'&&vjsPlayerInstance
+    ? vjsPlayerInstance.el().querySelector('video') : $('#video');
+  try{
+    if(document.fullscreenElement){await document.exitFullscreen();return;}
+    if(video&&typeof video.webkitEnterFullscreen==='function'&&/iPhone|iPad|iPod/i.test(navigator.userAgent)){
+      video.webkitEnterFullscreen();return;
+    }
+    if(screen?.requestFullscreen) await screen.requestFullscreen();
+    else if(video?.requestFullscreen) await video.requestFullscreen();
+    else toast('Fullscreen tidak didukung browser ini.');
+  }catch(error){toast('Tidak bisa membuka fullscreen di browser ini.');}
 }
 function syncPlayerViewport(){
  const modal=$('#playerModal');
@@ -608,6 +640,9 @@ async function playEpisode(i){
   $('#playerEpisodesPanel').classList.add('collapsed');
   $('#episodeMenuButton').classList.remove('active');
   $('#episodeMenuButton').setAttribute('aria-expanded','false');
+  $('#playerModesPanel').classList.add('collapsed');
+  $('#playerModeMenuButton').classList.remove('active');
+  $('#playerModeMenuButton').setAttribute('aria-expanded','false');
   
   const epsTitle = `Episode ${e.index||e.chapter_index||i+1}`;
   $('#playerTitle').textContent=`${currentDrama.title} · ${epsTitle}`;
