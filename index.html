@@ -279,7 +279,29 @@ function syncModalLock(){
  }
 }
 function art(title='Drama'){let h=0;for(const c of title)h=(h*31+c.charCodeAt(0))>>>0;return `linear-gradient(145deg,hsl(${h%360} 35% 12%),hsl(${(h+55)%360} 55% 34%) 52%,hsl(${(h+110)%360} 62% 66%))`}
-function normalize(x){return [x.title||x.name||'Untitled',x.genres?.[0]||x.genre||'Drama',x.cover||x.poster||'',x.id||x.drama_id||'',x.total_episodes||x.chapters||x.episodes_count||0,x.synopsis||x.desc||'',x.status||'Ongoing',x.views||'']}
+function synopsisText(value){
+  if(typeof value==='string')return value.trim();
+  if(value&&typeof value==='object'){
+    for(const key of ['id','ind','indonesia','ms','en','english','default']){
+      const text=synopsisText(value[key]);
+      if(text)return text;
+    }
+  }
+  return '';
+}
+function findSynopsis(source,depth=0){
+  if(!source||typeof source!=='object'||depth>3)return '';
+  for(const key of ['synopsis','description','desc','introduction','summary','story','plot']){
+    const text=synopsisText(source[key]);
+    if(text)return text;
+  }
+  for(const key of ['drama','detail','info','movie','data','result']){
+    const text=findSynopsis(source[key],depth+1);
+    if(text)return text;
+  }
+  return '';
+}
+function normalize(x){return [x.title||x.name||'Untitled',x.genres?.[0]||x.genre||'Drama',x.cover||x.poster||'',x.id||x.drama_id||'',x.total_episodes||x.chapters||x.episodes_count||0,findSynopsis(x),x.status||'Ongoing',x.views||'']}
 
 function extractList(r) {
   if (!r) return [];
@@ -445,6 +467,12 @@ async function openDetail(d){
   try{
     const r=await api('detail',{category_p:provider,id:d[3],lang:'id'});
     const rawData = r.data || r;
+    // Prefer the Indonesian synopsis from the detail response; retain the
+    // catalog synopsis if detail has none, and use generic copy only as a last resort.
+    const detailSynopsis = findSynopsis(rawData) || findSynopsis(r);
+    const finalSynopsis = detailSynopsis || d[5] || 'Nikmati drama pendek dengan alur cepat dan episode singkat.';
+    currentDrama.synopsis = finalSynopsis;
+    $('#detailDesc').textContent = finalSynopsis;
     currentEpisodes = rawData.chapters || rawData.episodes || rawData.list || [];
     $('#episodeGrid').innerHTML=currentEpisodes.map((e,i)=>`<button class="ep ${i===0?'current':''}" onclick="playEpisode(${i})">EP ${e.index||e.chapter_index||i+1}</button>`).join('') || '<span style="color:#777;font-size:12px">Episode kosong.</span>';
   }catch(e){
