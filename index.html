@@ -211,7 +211,8 @@ body.modal-open{overflow:hidden;width:100%;touch-action:none}
 
 <script>
 const API='/api/quickplay';
-const providers=['meloshort', 'freereels', 'stardusttv', 'microdrama', 'reelshort'];
+const providers=['meloshort', 'mydrama', 'stardusttv', 'microdrama', 'reelshort'];
+const providerLabels={mydrama:'My Drama'};
 let provider='meloshort', currentDrama=null, currentEpisodes=[], currentIndex=0, searchTimer;
 let globalMasterList = [];
 let platformCache = {}; // Cache agar pindah platform langsung instan tanpa lemot
@@ -636,7 +637,7 @@ function closeModal(id){
 }
 
 function init(){
-  $('#platforms').innerHTML=providers.map((p,i)=>`<button class="platform ${i===0?'active':''}" onclick="setProvider('${p}',this)">${p}</button>`).join('');
+  $('#platforms').innerHTML=providers.map((p,i)=>`<button class="platform ${i===0?'active':''}" onclick="setProvider('${p}',this)">${providerLabels[p]||p}</button>`).join('');
   loadHome();
 }
 window.addEventListener('resize',schedulePlayerViewportSync);
