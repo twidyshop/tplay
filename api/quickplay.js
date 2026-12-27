@@ -1,4 +1,6 @@
-const BASE = 'https://api.quickplay.my.id';
+// API endpoint host from the current API Drama documentation.
+// Media URLs returned by the API may still use api.quickplay.my.id; those are handled separately by the frontend.
+const BASE = (process.env.QUICKPLAY_API_BASE || 'https://api-drama.dobda.id').replace(/\\/+$/, '');
 
 export default async function handler(req, res) {
   try {
