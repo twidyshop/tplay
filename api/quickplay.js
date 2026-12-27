@@ -1,5 +1,5 @@
 // API host. Override with QUICKPLAY_API_BASE if the provider confirms a different API origin.
-const BASE = (process.env.QUICKPLAY_API_BASE || 'https://api.quickplay.my.id').replace(/\/+$/, '');
+const BASE = (process.env.QUICKPLAY_API_BASE || 'https://api-drama.dobda.id').replace(/\/+$/, '');
 
 export default async function handler(req, res) {
   try {
