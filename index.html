@@ -716,6 +716,36 @@ async function playEpisode(i){
   }
 }
 
+function pinSubtitleCuePosition(videoElement){
+  if(!videoElement || videoElement.dataset.subtitlePositionPinned === '1')return;
+  videoElement.dataset.subtitlePositionPinned = '1';
+  const pinTrack = track => {
+    if(!track || !/subtitles|captions/i.test(track.kind || ''))return;
+    const pinCues = () => {
+      try{
+        const cues = track.cues || track.activeCues;
+        if(!cues)return;
+        for(let i=0;i<cues.length;i++){
+          const cue=cues[i];
+          // Anchor captions to a fixed line above the bottom of the video,
+          // independent of whether the browser's playback controls are visible.
+          try{cue.snapToLines=true;cue.line=-4;cue.position=50;cue.align='center';cue.size=90;}catch{}
+        }
+      }catch{}
+    };
+    track.addEventListener?.('cuechange',pinCues);
+    track.addEventListener?.('load',pinCues);
+    pinCues();
+  };
+  const scanTracks = () => {
+    try{for(let i=0;i<videoElement.textTracks.length;i++)pinTrack(videoElement.textTracks[i]);}catch{}
+  };
+  videoElement.addEventListener('loadedmetadata',scanTracks);
+  videoElement.addEventListener('loadeddata',scanTracks);
+  videoElement.textTracks?.addEventListener?.('addtrack',event=>pinTrack(event.track));
+  scanTracks();
+}
+
 function initPlayerStream(videoUrl, subUrl) {
   const loader = $('#loadingBar');
   loader.style.visibility = 'visible';
@@ -745,6 +775,7 @@ function initPlayerStream(videoUrl, subUrl) {
       sources: [{ src: videoUrl, type: videoUrl.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4' }]
     });
 
+    pinSubtitleCuePosition(vjsPlayerInstance.el().querySelector('video'));
     if (subUrl) {
       vjsPlayerInstance.addRemoteTextTrack({
         kind: 'subtitles',
@@ -802,6 +833,7 @@ function initPlayerStream(videoUrl, subUrl) {
       v.play().catch(()=>{});
     }
 
+    pinSubtitleCuePosition(v);
     if (subUrl) {
       const tr = document.createElement('track');
       tr.kind = 'subtitles';
