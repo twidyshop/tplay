@@ -1,5 +1,4 @@
-// API endpoint host from the current API Drama documentation.
-// Media URLs returned by the API may still use api.quickplay.my.id; those are handled separately by the frontend.
+// API host. Override with QUICKPLAY_API_BASE if the provider confirms a different API origin.
 const BASE = (process.env.QUICKPLAY_API_BASE || 'https://api.quickplay.my.id').replace(/\/+$/, '');
 
 export default async function handler(req, res) {
@@ -58,14 +57,34 @@ export default async function handler(req, res) {
       .update(`GET:${fullPath}:${ts}`)
       .digest('hex');
 
-    const response = await fetch(upstream.toString(), {
-      method: 'GET',
-      headers: {
-        'X-Timestamp': ts,
-        'X-Signature': signature,
-        'Accept': 'application/json'
-      }
-    });
+    let response;
+    try {
+      response = await fetch(upstream.toString(), {
+        method: 'GET',
+        headers: {
+          'X-Timestamp': ts,
+          'X-Signature': signature,
+          'Accept': 'application/json'
+        },
+        signal: AbortSignal.timeout(20000)
+      });
+    } catch (error) {
+      const cause = error.cause || {};
+      console.error('QuickPlay upstream fetch failed', {
+        host: upstream.host,
+        name: error.name,
+        message: error.message,
+        causeCode: cause.code,
+        causeMessage: cause.message
+      });
+      return res.status(502).json({
+        success: false,
+        stage: 'upstream_fetch',
+        upstreamHost: upstream.host,
+        error: 'Vercel gagal menghubungi server API provider',
+        reason: cause.code || cause.message || error.message || 'Unknown fetch error'
+      });
+    }
 
     const text = await response.text();
 
@@ -83,9 +102,11 @@ export default async function handler(req, res) {
     return res.status(response.status).send(text);
 
   } catch (error) {
+    console.error('QuickPlay proxy error', error);
     return res.status(500).json({
       success: false,
-      error: error.message
+      stage: 'proxy',
+      error: error.message || 'Internal proxy error'
     });
   }
 }
