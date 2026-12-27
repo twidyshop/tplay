@@ -1,5 +1,5 @@
-// API host. Override with QUICKPLAY_API_BASE if the provider confirms a different API origin.
-const BASE = (process.env.QUICKPLAY_API_BASE || 'https://api-drama.dobda.id').replace(/\/+$/, '');
+// API Drama V2 host confirmed by the supplied Postman collection.
+const BASE = (process.env.QUICKPLAY_API_BASE || 'https://api.vorta.tech').replace(/\/+$/, '');
 
 export default async function handler(req, res) {
   try {
@@ -35,6 +35,8 @@ export default async function handler(req, res) {
       }
     }
 
+    // The Postman collection confirms HMAC-SHA256 signing.
+    // Keep the existing env name for compatibility with Vercel settings.
     const key = process.env.QUICKPLAY_API_KEY;
 
     if (!key) {
@@ -45,11 +47,7 @@ export default async function handler(req, res) {
     }
 
     const ts = Date.now().toString();
-
-    const fullPath =
-      upstream.pathname +
-      (upstream.search || '');
-
+    const fullPath = upstream.pathname + (upstream.search || '');
     const crypto = await import('crypto');
 
     const signature = crypto
@@ -86,21 +84,18 @@ export default async function handler(req, res) {
       });
     }
 
-    const text = await response.text();
+    const responseText = await response.text();
 
     res.setHeader(
       'Cache-Control',
       's-maxage=60, stale-while-revalidate=300'
     );
-
     res.setHeader(
       'Content-Type',
-      response.headers.get('content-type') ||
-      'application/json'
+      response.headers.get('content-type') || 'application/json'
     );
 
-    return res.status(response.status).send(text);
-
+    return res.status(response.status).send(responseText);
   } catch (error) {
     console.error('QuickPlay proxy error', error);
     return res.status(500).json({
