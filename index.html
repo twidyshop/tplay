@@ -191,6 +191,7 @@ let currentPlayerMode = 'hls';
 let watchHistory = loadWatchHistory();
 let resumeAt = 0;
 let lastHistorySave = 0;
+let lockedScrollY = 0;
 let currentStreamUrl = '';
 let currentSubUrl = '';
 let vjsPlayerInstance = null;
@@ -212,8 +213,9 @@ function renderWatchHistory(){
 function saveWatchHistory(force=false){
  if(!currentDrama||!currentEpisodes[currentIndex])return;
  const now=Date.now();if(!force&&now-lastHistorySave<5000)return;lastHistorySave=now;
- const e=currentEpisodes[currentIndex],v=$('#video'),key=provider+':'+currentDrama.id;
- const h={key,provider,id:currentDrama.id,title:currentDrama.title,cover:currentDrama.cover,genre:currentDrama.genre,episodes:currentDrama.episodes,synopsis:currentDrama.synopsis,status:currentDrama.status,views:currentDrama.views,episodeIndex:currentIndex,episodeLabel:'Episode '+(e.index||e.chapter_index||currentIndex+1),currentTime:Number.isFinite(v.currentTime)?v.currentTime:0,duration:Number.isFinite(v.duration)?v.duration:0,updatedAt:now};
+ const e=currentEpisodes[currentIndex],v=(currentPlayerMode==='vjs'&&vjsPlayerInstance)?vjsPlayerInstance:$('#video'),key=provider+':'+currentDrama.id;
+ const ct=typeof v.currentTime==='function'?v.currentTime():v.currentTime,du=typeof v.duration==='function'?v.duration():v.duration;
+ const h={key,provider,id:currentDrama.id,title:currentDrama.title,cover:currentDrama.cover,genre:currentDrama.genre,episodes:currentDrama.episodes,synopsis:currentDrama.synopsis,status:currentDrama.status,views:currentDrama.views,episodeIndex:currentIndex,episodeLabel:'Episode '+(e.index||e.chapter_index||currentIndex+1),currentTime:Number.isFinite(ct)?ct:0,duration:Number.isFinite(du)?du:0,updatedAt:now};
  watchHistory=[h,...watchHistory.filter(x=>x.key!==key)].slice(0,30);persistWatchHistory();renderWatchHistory();
 }
 async function resumeHistory(i){
@@ -228,7 +230,14 @@ function togglePlayerEpisodes(){
  const p=$('#playerEpisodesPanel'),b=$('#episodeMenuButton'),closed=p.classList.toggle('collapsed');
  b.setAttribute('aria-expanded',String(!closed));b.classList.toggle('active',!closed);
 }
-function syncModalLock(){document.body.classList.toggle('modal-open',!!document.querySelector('.modal.show'))}
+function syncModalLock(){
+ const locked=!!document.querySelector('.modal.show'),body=document.body;
+ if(locked&&!body.classList.contains('modal-open')){
+  lockedScrollY=window.scrollY||0;body.style.top=(-lockedScrollY)+'px';body.classList.add('modal-open');
+ }else if(!locked&&body.classList.contains('modal-open')){
+  body.classList.remove('modal-open');body.style.top='';window.scrollTo(0,lockedScrollY);
+ }
+}
 function art(title='Drama'){let h=0;for(const c of title)h=(h*31+c.charCodeAt(0))>>>0;return `linear-gradient(145deg,hsl(${h%360} 35% 12%),hsl(${(h+55)%360} 55% 34%) 52%,hsl(${(h+110)%360} 62% 66%))`}
 function normalize(x){return [x.title||x.name||'Untitled',x.genres?.[0]||x.genre||'Drama',x.cover||x.poster||'',x.id||x.drama_id||'',x.total_episodes||x.chapters||x.episodes_count||0,x.synopsis||x.desc||'',x.status||'Ongoing',x.views||'']}
 
@@ -384,6 +393,7 @@ function goHome(){
 
 async function openDetail(d){
   currentDrama={id:d[3],title:d[0],cover:d[2],genre:d[1],episodes:d[4],synopsis:d[5],status:d[6],views:d[7]};
+  currentEpisodes=[];
   $('#detailTitle').textContent=d[0];
   const bg = d[2] ? `url('${d[2].replace(/^http:\/\//i, 'https://')}') center/cover` : art(d[0]);
   $('#detailPoster').style.background = bg;
@@ -442,7 +452,6 @@ async function playEpisode(i){
   $('#playerEpList').innerHTML = currentEpisodes.map((ep, idx) => 
     `<button class="pep ${idx === i ? 'active' : ''}" onclick="playEpisode(${idx})">EP ${ep.index || ep.chapter_index || idx + 1}</button>`
   ).join('');
-  saveWatchHistory(true);
   
   setTimeout(() => {
     const activeBtn = $('#playerEpList').querySelector('.active');
@@ -467,6 +476,7 @@ async function playEpisode(i){
     currentSubUrl = subs[0]?.url ? (proxyBase + encodeURIComponent(subs[0].url)) : '';
     
     initPlayerStream(currentStreamUrl, currentSubUrl);
+    saveWatchHistory(true);
     $('#playerQuality').textContent=stream.quality||'Auto';
   }catch(err){
     loader.style.visibility = 'hidden';
@@ -510,8 +520,12 @@ function initPlayerStream(videoUrl, subUrl) {
       }, false);
     }
 
+    vjsPlayerInstance.on('timeupdate',()=>saveWatchHistory(false));
+    vjsPlayerInstance.on('pause',()=>saveWatchHistory(true));
+    vjsPlayerInstance.on('ended',()=>{saveWatchHistory(true);playNextEp();});
     vjsPlayerInstance.ready(() => {
       loader.style.visibility = 'hidden';
+      if(resumeAt>0){vjsPlayerInstance.currentTime(resumeAt);resumeAt=0;}
       vjsPlayerInstance.play().catch(()=>{});
     });
 
@@ -523,6 +537,10 @@ function initPlayerStream(videoUrl, subUrl) {
     v.controls = true;
     v.onended = () => { playNextEp(); };
 
+    if(resumeAt>0){
+      const target=resumeAt;
+      v.addEventListener('loadedmetadata',()=>{try{v.currentTime=target;resumeAt=0;}catch{}},{once:true});
+    }
     if (currentPlayerMode === 'hls' && videoUrl.includes('.m3u8') && typeof Hls !== 'undefined' && Hls.isSupported()) {
       const hls = new Hls({ maxBufferLength: 30, enableWorker: true });
       window.hlsPlayer = hls; 
