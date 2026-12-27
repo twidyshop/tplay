@@ -47,7 +47,7 @@ main{padding:0 5% 70px;position:relative;z-index:3}.section{margin-top:25px}.sec
 
 footer{border-top:1px solid #181818;padding:28px 5%;color:#666;font-size:11px;display:flex;justify-content:space-between}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:#fff;color:#080808;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;opacity:0;transition:.2s;z-index:100}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-video::-webkit-media-text-track-container { bottom: 22% !important; font-size: 16px !important; }
+video::-webkit-media-text-track-container { bottom: 30% !important; font-size: 16px !important; }
 
 @media(max-width:900px){.row{grid-template-columns:repeat(4,minmax(0,1fr))}.detail{grid-template-columns:180px 1fr}.ep-grid{grid-template-columns:repeat(6,1fr)}}
 @media(max-width:650px){
@@ -68,7 +68,7 @@ video::-webkit-media-text-track-container { bottom: 22% !important; font-size: 1
   .video-title{padding:0 12px 8px;font-size:12px;}
   .playerbar{padding:8px 12px;}
   .nav-ep{width:36px;height:36px;font-size:14px;}
-  video::-webkit-media-text-track-container { bottom: 25% !important; font-size: 14px !important; }
+  video::-webkit-media-text-track-container { bottom: 32% !important; font-size: 14px !important; }
 }
 
 /* Full-screen mobile modals, collapsible episode drawer, and watch history */
@@ -234,6 +234,15 @@ body.modal-open{overflow:hidden;width:100%;touch-action:none}
  #playerModal .player-modes:not(.collapsed){position:absolute;top:100%;left:0;z-index:45;flex-wrap:nowrap}
  #playerModal .player-actions{position:relative}
  #playerModal .fullscreen-menu{min-width:34px;padding:5px 8px;font-size:18px}
+}
+
+/* Lift captions away from the bottom edge on native and Video.js players */
+#playerModal .screen video::-webkit-media-text-track-container{bottom:30%!important}
+#playerModal .screen .video-js .vjs-text-track-display{bottom:30%!important}
+#playerModal .screen .video-js .vjs-text-track-cue{font-size:1em!important}
+@media(max-width:650px){
+ #playerModal .screen video::-webkit-media-text-track-container{bottom:32%!important}
+ #playerModal .screen .video-js .vjs-text-track-display{bottom:32%!important}
 }
 </style>
 </head>
