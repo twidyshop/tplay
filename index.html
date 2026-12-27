@@ -508,11 +508,19 @@ async function playEpisode(i){
     
     if(!stream?.url)throw Error('No stream');
     
+    // These providers return API-proxied stream URLs. Do not wrap them
+    // in the TPLAY Cloudflare proxy a second time.
+    const apiProxiedProviders = ['mydrama', 'stardusttv', 'reelshort'];
     const proxyBase = "https://tplay-proxy.3twidy.workers.dev/?url=";
-    currentStreamUrl = proxyBase + encodeURIComponent(stream.url);
-    
+    const useApiStreamDirectly = apiProxiedProviders.includes(provider);
+    currentStreamUrl = useApiStreamDirectly
+      ? stream.url
+      : (proxyBase + encodeURIComponent(stream.url));
+
     const subs = rawVidData.subtitles || rawVidData.subs || [];
-    currentSubUrl = subs[0]?.url ? (proxyBase + encodeURIComponent(subs[0].url)) : '';
+    currentSubUrl = subs[0]?.url
+      ? (useApiStreamDirectly ? subs[0].url : proxyBase + encodeURIComponent(subs[0].url))
+      : '';
     
     initPlayerStream(currentStreamUrl, currentSubUrl);
     saveWatchHistory(true);
