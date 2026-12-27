@@ -223,6 +223,8 @@ let lastHistorySave = 0;
 let lockedScrollY = 0;
 let currentStreamUrl = '';
 let currentSubUrl = '';
+let currentSubLabel = 'Indonesia';
+let currentSubLang = 'id';
 let vjsPlayerInstance = null;
 
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -518,8 +520,22 @@ async function playEpisode(i){
       : (proxyBase + encodeURIComponent(stream.url));
 
     const subs = rawVidData.subtitles || rawVidData.subs || [];
-    currentSubUrl = subs[0]?.url
-      ? (useApiStreamDirectly ? subs[0].url : proxyBase + encodeURIComponent(subs[0].url))
+    // My Drama may return several subtitle tracks in unrelated languages.
+    // Prefer Indonesian, then English; never silently select Japanese/Russian/etc.
+    const getSubLang = sub => String(
+      sub.language || sub.lang || sub.srclang || sub.languageCode || sub.code || sub.name || ''
+    ).trim().toLowerCase();
+    let selectedSub = subs[0] || null;
+    if (provider === 'mydrama') {
+      selectedSub = subs.find(sub => /^(id|ind|indonesia|id-id)([-_].*)?$/.test(getSubLang(sub)))
+        || subs.find(sub => /^(en|eng|english|en-us|en-gb)([-_].*)?$/.test(getSubLang(sub)))
+        || null;
+    }
+    const selectedLang = selectedSub ? getSubLang(selectedSub) : '';
+    currentSubLang = selectedLang.startsWith('en') || selectedLang === 'eng' || selectedLang === 'english' ? 'en' : 'id';
+    currentSubLabel = currentSubLang === 'en' ? 'English' : 'Indonesia';
+    currentSubUrl = selectedSub?.url
+      ? (useApiStreamDirectly ? selectedSub.url : proxyBase + encodeURIComponent(selectedSub.url))
       : '';
     
     initPlayerStream(currentStreamUrl, currentSubUrl);
@@ -563,8 +579,8 @@ function initPlayerStream(videoUrl, subUrl) {
     if (subUrl) {
       vjsPlayerInstance.addRemoteTextTrack({
         kind: 'subtitles',
-        label: 'Indonesia',
-        srclang: 'id',
+        label: currentSubLabel,
+        srclang: currentSubLang,
         src: subUrl,
         default: true
       }, false);
@@ -620,8 +636,8 @@ function initPlayerStream(videoUrl, subUrl) {
     if (subUrl) {
       const tr = document.createElement('track');
       tr.kind = 'subtitles';
-      tr.label = 'Indonesia';
-      tr.srclang = 'id';
+      tr.label = currentSubLabel;
+      tr.srclang = currentSubLang;
       tr.src = subUrl;
       tr.default = true;
       v.appendChild(tr);
