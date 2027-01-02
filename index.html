@@ -702,7 +702,7 @@ async function playEpisode(i){
     // Expose download only when the provider API explicitly supplies a separate download URL.
     // Never turn a playback/HLS URL into a download or bypass provider restrictions.
     const explicitDownloadUrl=typeof stream.download_url==='string'?stream.download_url.trim():'';
-    if(explicitDownloadUrl && !/\\.m3u8(?:$|[?#])/i.test(explicitDownloadUrl)){
+    if(explicitDownloadUrl && !/\.m3u8(?:$|[?#])/i.test(explicitDownloadUrl)){
       currentDownloadUrl=explicitDownloadUrl;
       $('#downloadVideoButton').hidden=false;
     }else{
